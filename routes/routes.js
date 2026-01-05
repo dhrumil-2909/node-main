@@ -3,8 +3,6 @@ const router = express.Router();
 const User = require("../models/users");
 const multer = require("multer");
 const fs = require("fs");
-const mongoose = require("mongoose");
-const ObjectId = mongoose.Types.ObjectId;
 
 // Configure multer for file upload the logic goes here for the file upload
 const storage = multer.diskStorage({
@@ -44,14 +42,14 @@ router.post("/add", upload, async (req, res) => {
 // Route for rendering the index page
 router.get("/", async (req, res) => {
   try {
-    const users = await User.find().exec(); // Fetch users from the database
-    const message = req.session.message; // Retrieve the message from the session
-    delete req.session.message; // Remove the message from the session
+    const users = await User.find();
+    const message = req.session.message;
+    delete req.session.message;
 
     res.render("index", {
       title: "Home Page",
-      users: users, // Pass the users data to the view
-      message: message, // Pass the message to the view
+      users: users,
+      message: message,
     });
   } catch (err) {
     console.error(err);
@@ -67,7 +65,7 @@ router.get("/", async (req, res) => {
 router.get("/edit/:id", async (req, res) => {
   try {
     const id = req.params.id;
-    const user = await User.findById(id).exec();
+    const user = await User.findById(id);
 
     if (!user) {
       return res.redirect("/");
@@ -82,6 +80,7 @@ router.get("/edit/:id", async (req, res) => {
     res.redirect("/");
   }
 });
+
 router.post("/update/:id", upload, async (req, res) => {
   const id = req.params.id;
   const newImage = req.file ? req.file.filename : req.body.old_image;
@@ -94,8 +93,7 @@ router.post("/update/:id", upload, async (req, res) => {
         email: req.body.email,
         phone: req.body.phone,
         image: newImage,
-      },
-      { new: true }
+      }
     );
 
     if (!updatedUser) {
@@ -110,12 +108,12 @@ router.post("/update/:id", upload, async (req, res) => {
         console.log(err);
       }
     }
- 
+
     req.session.message = {
       type: "success",
       message: "User updated successfully",
     };
-    res.redirect("/");    
+    res.redirect("/");
   } catch (err) {
     console.error(err);
     req.session.message = {
@@ -127,30 +125,30 @@ router.post("/update/:id", upload, async (req, res) => {
 });
 
 // Delete user route functionality goes here
-router.get("/delete/:id", (req, res) => {
+router.get("/delete/:id", async (req, res) => {
   let id = req.params.id;
-  User.findOneAndDelete({ _id: id })
-    .exec()
-    .then((result) => {
-      if (result && result.image !== "") {
-        try {
-          fs.unlinkSync("./uploads/" + result.image);
-          console.log("Image deleted:", result.image);
-        } catch (err) {
-          console.log("Error deleting image:", err);
-        }  
+  try {
+    const result = await User.findOneAndDelete({ _id: id });
+
+    if (result && result.image !== "") {
+      try {
+        fs.unlinkSync("./uploads/" + result.image);  // Image file delete
+        console.log("Image deleted:", result.image);
+      } catch (err) {
+        console.log("Error deleting image:", err);
       }
+    }
 
-      req.session.message = {
-        type: "danger",
-        message: "User deleted successfully",
-      };
+    req.session.message = {
+      type: "danger",
+      message: "User deleted successfully",
+    };
 
-      res.redirect("/");
-    })
-    .catch((err) => {
-      res.json({ message: err.message });
-    });
+    res.redirect("/");
+  } catch (err) {
+    console.error(err);
+    res.json({ message: err.message });
+  }
 });
 
 // Route for rendering the add_users page
